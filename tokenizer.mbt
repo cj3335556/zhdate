@@ -1,5 +1,6 @@
 ///|
 /// Day-part modifier for time expressions.
+#derive(Eq)
 pub enum Period {
   /// 凌晨 (0-5 o'clock)
   EarlyMorning
@@ -13,19 +14,21 @@ pub enum Period {
   Afternoon
   /// 晚上
   Evening
-} derive(Eq)
+}
 
 ///|
 /// Which calendar boundary a boundary keyword refers to.
+#derive(Eq)
 pub enum BoundaryKind {
   MonthStart
   MonthEnd
   YearStart
   YearEnd
-} derive(Eq)
+}
 
 ///|
 /// Lexical category of a token in a date expression.
+#derive(Eq)
 pub enum TokenKind {
   /// A run of ASCII digits, e.g. "2026".
   NumAscii
@@ -76,7 +79,7 @@ pub enum TokenKind {
   KwRangeTo
   /// Anything else; consecutive others merge into one token.
   Other
-} derive(Eq)
+}
 
 ///|
 /// One lexical token with its character span in the input.

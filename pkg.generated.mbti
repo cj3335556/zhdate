@@ -1,0 +1,142 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cj3335556/zhdate"
+
+// Values
+pub fn add_days(Int32, Int32, Int32, Int32) -> (Int32, Int32, Int32)
+
+pub fn civil_from_days(Int32) -> (Int32, Int32, Int32)
+
+pub fn days_from_civil(Int32, Int32, Int32) -> Int32
+
+pub fn days_in_month(Int32, Int32) -> Int32
+
+pub fn find_all(String, Context) -> Array[Match]
+
+pub fn find_ranges(String, Context) -> Array[Range]
+
+pub fn is_leap_year(Int32) -> Bool
+
+pub fn is_valid_date(Int32, Int32, Int32) -> Bool
+
+pub fn monday_of_week(Int32, Int32, Int32) -> Int32
+
+pub fn parse(String, Context) -> Result[Match, ParseError]
+
+pub fn parse_ascii_int(String) -> Int32?
+
+pub fn parse_cn_digits(String) -> Int32?
+
+pub fn parse_cn_number(String) -> Int32?
+
+pub fn parse_range(String, Context) -> Result[Range, ParseError]
+
+pub fn shift_months(Int32, Int32, Int32, Int32) -> (Int32, Int32, Int32)
+
+pub fn tokenize(String) -> Array[Token]
+
+pub fn weekday(Int32, Int32, Int32) -> Int32
+
+// Errors
+
+// Types and methods
+#derive(Eq)
+pub enum BoundaryKind {
+  MonthStart
+  MonthEnd
+  YearStart
+  YearEnd
+}
+
+pub(all) struct Context {
+  year : Int32
+  month : Int32
+  day : Int32
+}
+
+pub(all) struct Match {
+  text : String
+  start : Int32
+  end : Int32
+  year : Int32
+  month : Int32
+  day : Int32
+  time : TimeOfDay?
+  kind : MatchKind
+}
+
+pub enum MatchKind {
+  FullDate
+  YearMonth
+  MonthDay
+  Relative
+  Time
+  DateTime
+}
+
+pub enum ParseError {
+  NoMatch
+  InvalidDate(Int32, Int32, Int32)
+  InvalidTime(Int32, Int32, Int32)
+}
+
+#derive(Eq)
+pub enum Period {
+  EarlyMorning
+  Morning
+  Forenoon
+  Noon
+  Afternoon
+  Evening
+}
+
+pub(all) struct Range {
+  text : String
+  start : Int32
+  end : Int32
+  from : Match
+  to : Match
+}
+
+pub(all) struct TimeOfDay {
+  hour : Int32
+  minute : Int32
+  second : Int32
+}
+
+pub(all) struct Token {
+  kind : TokenKind
+  text : String
+  start : Int32
+  end : Int32
+}
+
+#derive(Eq)
+pub enum TokenKind {
+  NumAscii
+  NumCn
+  Year
+  Month
+  Day
+  Separator
+  KwRelDay(Int32)
+  KwMod(Int32)
+  KwWeekday(Int32)
+  KwBoundary(BoundaryKind)
+  KwTian
+  KwGe
+  KwAfter
+  KwBefore
+  KwWeekWord
+  KwPeriod(Period)
+  KwHour
+  KwMin
+  KwSec
+  KwHalf
+  KwColon
+  KwRangeTo
+  Other
+}
+
+// Type aliases
+
+// Traits
