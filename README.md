@@ -102,6 +102,8 @@ moon run cmd/main
 
 ## 开发
 
+要求 MoonBit 工具链 moonc ≥ 1.0.0-rc1（[安装](https://www.moonbitlang.cn/download)）。
+
 ```bash
 moon check   # 类型检查
 moon test    # 运行测试
