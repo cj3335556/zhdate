@@ -122,6 +122,10 @@ fn classify_char(c : Char) -> TokenKind {
     | '八'
     | '九'
     | '十'
+    | '百'
+    | '千'
+    | '万'
+    | '亿'
     | '两' => NumCn
     '年' => Year
     '月' => Month

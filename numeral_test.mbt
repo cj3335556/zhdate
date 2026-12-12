@@ -28,7 +28,41 @@ test "parse_cn_number rejects invalid" {
   assert_true(@zhdate.parse_cn_number("二十3") is None)
   assert_true(@zhdate.parse_cn_number("十零") is None)
   assert_true(@zhdate.parse_cn_number("〇十") is None)
-  assert_true(@zhdate.parse_cn_number("一百") is None)
+  assert_true(@zhdate.parse_cn_number("零五") is None)
+  assert_true(@zhdate.parse_cn_number("十零五") is None)
+  assert_true(@zhdate.parse_cn_number("一百零") is None)
+  assert_true(@zhdate.parse_cn_number("十百") is None)
+  assert_true(@zhdate.parse_cn_number("二〇二六") is None)
+  assert_true(@zhdate.parse_cn_number("万") is None)
+  // Overflows Int32.
+  assert_true(
+    @zhdate.parse_cn_number(
+      "九十九亿九千九百九十九万九千九百九十九",
+    )
+    is None,
+  )
+}
+
+///|
+test "parse_cn_number extended forms" {
+  assert_eq(@zhdate.parse_cn_number("一百"), Some(100))
+  assert_eq(@zhdate.parse_cn_number("一百零五"), Some(105))
+  assert_eq(@zhdate.parse_cn_number("一百五十"), Some(150))
+  assert_eq(@zhdate.parse_cn_number("两千"), Some(2000))
+  assert_eq(@zhdate.parse_cn_number("九万九千九百九十九"), Some(99999))
+  assert_eq(@zhdate.parse_cn_number("十万"), Some(100000))
+  assert_eq(@zhdate.parse_cn_number("一亿零三万零五"), Some(100030005))
+}
+
+///|
+test "parse numbers reject integer overflow" {
+  assert_true(@zhdate.parse_ascii_int("2147483648") is None)
+  assert_true(@zhdate.parse_ascii_int("99999999999") is None)
+  assert_true(@zhdate.parse_ascii_int("123456789012345") is None)
+  assert_eq(@zhdate.parse_ascii_int("2147483647"), Some(2147483647))
+  assert_true(
+    @zhdate.parse_cn_digits("九九九九九九九九九九九") is None,
+  )
 }
 
 ///|
