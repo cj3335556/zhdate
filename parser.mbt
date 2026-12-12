@@ -414,7 +414,7 @@ fn apply_period(p : Period?, h : Int32) -> Int32 {
   match p {
     None => h
     Some(EarlyMorning) => if h == 12 { 0 } else { h }
-    Some(Morning) | Some(Forenoon) => if h == 12 { 12 } else { h }
+    Some(Morning) | Some(Forenoon) => if h == 12 { 0 } else { h }
     Some(Noon) | Some(Afternoon) => if h == 12 { 12 } else { h + 12 }
     Some(Evening) => if h == 12 { 0 } else { h + 12 }
   }
@@ -444,7 +444,8 @@ fn match_time(tokens : Array[Token], i : Int32) -> Raw? {
       tok_end: j + 6,
     })
   }
-  // NUM KwColon NUM KwColon NUM — "15:30:45"
+  // NUM KwColon NUM KwColon NUM — "15:30:45" (colon form is literal:
+  // it never inherits the day half of a neighboring endpoint)
   if j + 5 <= n &&
     is_num(tokens[j]) &&
     tokens[j + 1].kind == KwColon &&
@@ -455,7 +456,7 @@ fn match_time(tokens : Array[Token], i : Int32) -> Raw? {
     guard read_num(tokens[j + 2], ValueNumber) is Some(m) else { return None }
     guard read_num(tokens[j + 4], ValueNumber) is Some(s) else { return None }
     return Some({
-      expr: Time(apply_period(p, h), m, s, p is None),
+      expr: Time(apply_period(p, h), m, s, false),
       tok_start: i,
       tok_end: j + 5,
     })
@@ -474,11 +475,13 @@ fn match_time(tokens : Array[Token], i : Int32) -> Raw? {
       tok_end: j + 4,
     })
   }
-  // NUM KwHour NUM — "15点30"
+  // NUM KwHour NUM — "15点30" (bare minute must be two characters, so
+  // "9点3刻" does not swallow "3" as a minute)
   if j + 3 <= n &&
     is_num(tokens[j]) &&
     tokens[j + 1].kind == KwHour &&
-    is_num(tokens[j + 2]) {
+    is_num(tokens[j + 2]) &&
+    tokens[j + 2].text.length() == 2 {
     guard read_num(tokens[j], ValueNumber) is Some(h) else { return None }
     guard read_num(tokens[j + 2], ValueNumber) is Some(m) else { return None }
     return Some({
@@ -487,7 +490,7 @@ fn match_time(tokens : Array[Token], i : Int32) -> Raw? {
       tok_end: j + 3,
     })
   }
-  // NUM KwColon NUM — "15:30"
+  // NUM KwColon NUM — "15:30" (colon form is literal)
   if j + 3 <= n &&
     is_num(tokens[j]) &&
     tokens[j + 1].kind == KwColon &&
@@ -495,7 +498,7 @@ fn match_time(tokens : Array[Token], i : Int32) -> Raw? {
     guard read_num(tokens[j], ValueNumber) is Some(h) else { return None }
     guard read_num(tokens[j + 2], ValueNumber) is Some(m) else { return None }
     return Some({
-      expr: Time(apply_period(p, h), m, 0, p is None),
+      expr: Time(apply_period(p, h), m, 0, false),
       tok_start: i,
       tok_end: j + 3,
     })

@@ -106,3 +106,76 @@ test "time: inside longer text" {
   guard m.time is Some(t) else { panic() }
   assert_eq(t.hour, 15)
 }
+
+///|
+test "times: 12-hour boundaries fold consistently" {
+  let ctx : @zhdate.Context = { year: 2026, month: 11, day: 17, }
+  // 12 AM is midnight; 12 PM is noon; night 12 is midnight.
+  match @zhdate.parse("上午12点", ctx) {
+    Ok(m) => {
+      guard m.time is Some(t) else { panic() }
+      assert_eq(t.hour, 0)
+    }
+    _ => panic()
+  }
+  match @zhdate.parse("中午12点", ctx) {
+    Ok(m) => {
+      guard m.time is Some(t) else { panic() }
+      assert_eq(t.hour, 12)
+    }
+    _ => panic()
+  }
+  match @zhdate.parse("下午12点", ctx) {
+    Ok(m) => {
+      guard m.time is Some(t) else { panic() }
+      assert_eq(t.hour, 12)
+    }
+    _ => panic()
+  }
+  match @zhdate.parse("晚上12点", ctx) {
+    Ok(m) => {
+      guard m.time is Some(t) else { panic() }
+      assert_eq(t.hour, 0)
+    }
+    _ => panic()
+  }
+  match @zhdate.parse("上午12点半", ctx) {
+    Ok(m) => {
+      guard m.time is Some(t) else { panic() }
+      assert_eq(t.hour, 0)
+      assert_eq(t.minute, 30)
+    }
+    _ => panic()
+  }
+}
+
+///|
+test "times: bare single-digit minute is not swallowed" {
+  let ctx : @zhdate.Context = { year: 2026, month: 11, day: 17, }
+  // "9点3刻" must not read "3" as the minute; only "9点" matches.
+  match @zhdate.parse("9点3刻", ctx) {
+    Ok(m) => {
+      assert_true(m.text == "9点")
+      guard m.time is Some(t) else { panic() }
+      assert_eq(t.hour, 9)
+      assert_eq(t.minute, 0)
+    }
+    _ => panic()
+  }
+  // Two-digit bare minutes still work.
+  match @zhdate.parse("9点30", ctx) {
+    Ok(m) => {
+      guard m.time is Some(t) else { panic() }
+      assert_eq(t.minute, 30)
+    }
+    _ => panic()
+  }
+  // Minutes with 分 still work at any width.
+  match @zhdate.parse("9点3分", ctx) {
+    Ok(m) => {
+      guard m.time is Some(t) else { panic() }
+      assert_eq(t.minute, 3)
+    }
+    _ => panic()
+  }
+}
