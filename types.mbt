@@ -79,4 +79,8 @@ pub enum ParseError {
   /// A time-shaped expression was found but the time does not exist,
   /// e.g. "25:00". Fields are hour, minute, second as written.
   InvalidTime(Int32, Int32, Int32)
+  /// A range was found but its end precedes its start, e.g.
+  /// "11月19日至17日", "下午五点至三点". Reversed endpoints are
+  /// reported, never silently reordered.
+  InvalidRange
 }

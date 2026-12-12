@@ -287,11 +287,22 @@ fn adjust_bare_time(it : Item, left : Match) -> Item {
         match left.time {
           Some(lt) =>
             if lt.hour >= 12 {
-              {
-                expr: Time(h + 12, mi, s, bare),
-                s: it.s,
-                e: it.e,
-                time: it.time,
+              // Inherit the left endpoint's half of the day only when
+              // the shifted value keeps the interval in order
+              // ("下午三点至五点" -> 15..17). When it would invert the
+              // interval ("晚上11点至2点"), the written value is kept
+              // and the cross-midnight shape decides.
+              let adj_total = (h + 12) * 60 + mi
+              let left_total = lt.hour * 60 + lt.minute
+              if adj_total >= left_total {
+                {
+                  expr: Time(h + 12, mi, s, bare),
+                  s: it.s,
+                  e: it.e,
+                  time: it.time,
+                }
+              } else {
+                it
               }
             } else {
               it
@@ -374,6 +385,42 @@ pub fn find_all(text : String, ctx : Context) -> Array[Match] {
 }
 
 ///|
+/// Whether a resolved range has its end before its start, e.g.
+/// "11月19日至17日" (from=19th, to=17th) or "下午五点至三点".
+///
+/// A same-day time regression is not reversed when it has the shape of
+/// a cross-midnight interval: late night start into early morning, e.g.
+/// "晚上11点至凌晨2点" or "23:00至1:00" (kept as written). Endpoints
+/// on the same instant are not reversed either.
+fn range_reversed(from : Match, to : Match) -> Bool {
+  let df = days_from_civil(from.year, from.month, from.day)
+  let dt = days_from_civil(to.year, to.month, to.day)
+  if dt != df {
+    return dt < df
+  }
+  let (fh, fmi, fs) = match from.time {
+    Some(t) => (t.hour, t.minute, t.second)
+    None => (0, 0, 0)
+  }
+  let (th, tmi, ts) = match to.time {
+    Some(t) => (t.hour, t.minute, t.second)
+    None => (0, 0, 0)
+  }
+  if th != fh {
+    if th > fh {
+      return false
+    }
+    // to is earlier on the same day: only the late-night-to-early-morning
+    // shape reads as cross-midnight, everything else is an inversion.
+    return !(fh >= 20 && th <= 10)
+  }
+  if tmi != fmi {
+    return tmi < fmi
+  }
+  ts < fs
+}
+
+///|
 /// Find every date/time range in `text`, e.g. "下周一至周三",
 /// "11月17日至19日", "下午三点至五点". Shorthand right endpoints
 /// inherit their scope from the left endpoint.
@@ -395,13 +442,15 @@ pub fn find_ranges(text : String, ctx : Context) -> Array[Range] {
           let right = adjust_bare_time(items[i + 1], from)
           match resolve_item(right, use_ctx, tokens) {
             Ok(to) =>
-              out.push({
-                text: chars_join(tokens, items[i].s, items[i + 1].e),
-                start: tokens[items[i].s].start,
-                end: tokens[items[i + 1].e - 1].end,
-                from,
-                to,
-              })
+              if !range_reversed(from, to) {
+                out.push({
+                  text: chars_join(tokens, items[i].s, items[i + 1].e),
+                  start: tokens[items[i].s].start,
+                  end: tokens[items[i + 1].e - 1].end,
+                  from,
+                  to,
+                })
+              }
             Err(_) => ()
           }
         }
@@ -420,10 +469,12 @@ pub fn find_ranges(text : String, ctx : Context) -> Array[Range] {
 /// silently skipped. When either endpoint fails to resolve (e.g.
 /// "2月30日至3月5日", "11月17日至2月30日", "25:00至26:00"), the
 /// matching `Err(InvalidDate)` / `Err(InvalidTime)` is returned even
-/// if a valid range appears later in the text. An invalid standalone
-/// date/time candidate before the first range is reported the same
-/// way, matching `parse`. `Err(NoMatch)` is returned only when the
-/// text contains neither a range nor an invalid date/time candidate.
+/// if a valid range appears later in the text. Reversed endpoints
+/// (e.g. "11月19日至17日", "下午五点至三点") return `Err(InvalidRange)`
+/// instead of a backwards interval. An invalid standalone date/time
+/// candidate before the first range is reported the same way,
+/// matching `parse`. `Err(NoMatch)` is returned only when the text
+/// contains neither a range nor an invalid date/time candidate.
 /// Use `find_ranges` for tolerant batch extraction that skips invalid
 /// values.
 pub fn parse_range(text : String, ctx : Context) -> Result[Range, ParseError] {
@@ -444,6 +495,12 @@ pub fn parse_range(text : String, ctx : Context) -> Result[Range, ParseError] {
       let to = match resolve_item(right, use_ctx, tokens) {
         Ok(m) => m
         Err(e) => return Err(e)
+      }
+      // Reversed endpoints are an invalid interval: report instead of
+      // handing back a backwards range or falling through to a later
+      // valid one.
+      if range_reversed(from, to) {
+        return Err(InvalidRange)
       }
       return Ok({
         text: chars_join(tokens, items[i].s, items[i + 1].e),

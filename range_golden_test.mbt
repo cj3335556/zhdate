@@ -174,3 +174,54 @@ test "ranges: strictness keeps valid paths unchanged" {
   assert_eq(rs.length(), 1)
   assert_eq(rs[0].from.day, 17)
 }
+
+///|
+test "ranges: reversed endpoints are reported" {
+  let ctx : @zhdate.Context = { year: 2026, month: 11, day: 17, }
+  assert_true(
+    @zhdate.parse_range("11月19日至17日", ctx)
+    is Err(@zhdate.ParseError::InvalidRange),
+  )
+  assert_true(
+    @zhdate.parse_range("明天至昨天", ctx)
+    is Err(@zhdate.ParseError::InvalidRange),
+  )
+  assert_true(
+    @zhdate.parse_range("下午五点至三点", ctx)
+    is Err(@zhdate.ParseError::InvalidRange),
+  )
+  assert_true(
+    @zhdate.parse_range("15:30至14:00", ctx)
+    is Err(@zhdate.ParseError::InvalidRange),
+  )
+  // A later valid range must not mask the reversal.
+  assert_true(
+    @zhdate.parse_range("11月19日至17日，11月17日至19日", ctx)
+    is Err(@zhdate.ParseError::InvalidRange),
+  )
+  // Equal endpoints are a degenerate but valid range.
+  guard @zhdate.parse_range("11月17日至17日", ctx) is Ok(_r) else {
+    panic()
+  }
+}
+
+///|
+test "ranges: cross-midnight shapes are kept as written" {
+  let ctx : @zhdate.Context = { year: 2026, month: 11, day: 17, }
+  guard @zhdate.parse_range("晚上11点至凌晨2点", ctx) is Ok(r) else {
+    panic()
+  }
+  guard r.from.time is Some(t1) else { panic() }
+  guard r.to.time is Some(t2) else { panic() }
+  assert_eq(t1.hour, 23)
+  assert_eq(t2.hour, 2)
+  guard @zhdate.parse_range("23:00至1:00", ctx) is Ok(r2) else { panic() }
+  guard r2.to.time is Some(t3) else { panic() }
+  assert_eq(t3.hour, 1)
+  // find_ranges skips reversed pairs but keeps cross-midnight ones.
+  let rs = @zhdate.find_ranges(
+    "下午五点至三点，晚上11点至凌晨2点", ctx,
+  )
+  assert_eq(rs.length(), 1)
+  assert_true(rs[0].text == "晚上11点至凌晨2点")
+}

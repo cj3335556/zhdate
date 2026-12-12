@@ -50,6 +50,8 @@ fn show(text : String, ctx : @zhdate.Context) -> Unit {
         "\"",
       )
     Err(@zhdate.ParseError::NoMatch) => println("  [no date] \"" + text + "\"")
+    Err(@zhdate.ParseError::InvalidRange) =>
+      println("  [invalid range] \"" + text + "\"")
   }
 }
 
@@ -101,6 +103,13 @@ fn main {
     Ok(r) => println("  [range] \"" + r.text + "\"")
     Err(@zhdate.ParseError::InvalidDate(y, mo, d)) =>
       println("  [invalid range endpoint " + fmt_date(y, mo, d) + "]")
+    Err(_) => println("  [no range]")
+  }
+  // Reversed endpoints are reported instead of being swapped.
+  match @zhdate.parse_range("11月19日至17日", ctx) {
+    Ok(r) => println("  [range] \"" + r.text + "\"")
+    Err(@zhdate.ParseError::InvalidRange) =>
+      println("  [invalid range: reversed endpoints]")
     Err(_) => println("  [no range]")
   }
   println("find_all:")
