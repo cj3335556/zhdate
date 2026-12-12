@@ -51,7 +51,7 @@ guard parse("会议在下周三下午三点开始", ctx) is Ok(m) else {
 - **星期规则**：`下周X`/`上周X`/`本周X` 严格按周一为起点的自然周计算；省略修饰的 `周X` 解析为最近的未来该星期（今天命中则为今天）。
 - **时段规则**：`下午/晚上 + 1..12` 转 24 小时制（`下午三点` → 15:00，`晚上12点` → 0:00）；大于 12 的数字视为 24 小时制原样保留；省略时段的小时按字面解析。
 - **区间右侧省略式**：`11月17日至19日` 的 `19日`、`下周一至周三` 的 `周三`、`下午三点至五点` 的 `五点` 分别继承左侧的月份、周范围和昼夜时段；右侧为完整表达式（`明天`、`下周三`、`2026-11-20`）时按上下文正常解析。
-- **非法值**：`parse` 返回 `Err(InvalidDate)`（如 `2月30日`）或 `Err(InvalidTime)`（如 `25:00`）；`find_all` / `find_ranges` 跳过非法值。
+- **非法值**：`parse` 对首个候选严格校验，日期/时间形状但不合法时报 `Err(InvalidDate)`（如 `2月30日`）或 `Err(InvalidTime)`（如 `25:00`），不猜测、不静默修正；`parse_range` 同样严格校验**区间端点**——首个区间的端点非法时报错（即使后文还有合法区间），首个区间之前的孤立非法日期/时间也直接报错；`find_all` / `find_ranges` 为容错批量提取，跳过非法值。
 - **无匹配**：`Err(NoMatch)`。
 - **字符偏移**：`Match.start` / `Match.end` 为按字符计数的区间，`Match.text` 为原文切片。
 
@@ -67,7 +67,7 @@ moon add cj3335556/zhdate
 |---|---|
 | `parse(text, ctx) -> Result[Match, ParseError]` | 解析第一个日期/时间表达式 |
 | `find_all(text, ctx) -> Array[Match]` | 提取所有合法日期/时间表达式 |
-| `parse_range(text, ctx) -> Result[Range, ParseError]` | 解析第一个区间 |
+| `parse_range(text, ctx) -> Result[Range, ParseError]` | 解析第一个区间（端点非法时报 InvalidDate/InvalidTime，不跳到后续区间） |
 | `find_ranges(text, ctx) -> Array[Range]` | 提取所有区间 |
 | `Context { year, month, day }` | 解析上下文（参考日期） |
 | `Match { text, start, end, year, month, day, time, kind }` | 解析结果 |

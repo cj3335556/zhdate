@@ -95,6 +95,14 @@ fn main {
       "\"",
     )
   }
+  // parse_range validates endpoints strictly: the invalid first range
+  // is reported instead of being skipped in favor of the later one.
+  match @zhdate.parse_range("2月30日至3月5日，11月17日至19日", ctx) {
+    Ok(r) => println("  [range] \"" + r.text + "\"")
+    Err(@zhdate.ParseError::InvalidDate(y, mo, d)) =>
+      println("  [invalid range endpoint " + fmt_date(y, mo, d) + "]")
+    Err(_) => println("  [no range]")
+  }
   println("find_all:")
   let ms = @zhdate.find_all(
     "明天下午三点开会，11月17日截止，2月30日无效", ctx,

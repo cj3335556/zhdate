@@ -377,6 +377,10 @@ pub fn find_all(text : String, ctx : Context) -> Array[Match] {
 /// Find every date/time range in `text`, e.g. "下周一至周三",
 /// "11月17日至19日", "下午三点至五点". Shorthand right endpoints
 /// inherit their scope from the left endpoint.
+///
+/// This is tolerant batch extraction: candidate pairs with invalid
+/// endpoints are skipped, like `find_all`. Use `parse_range` when you
+/// need invalid endpoints to be reported instead of skipped.
 pub fn find_ranges(text : String, ctx : Context) -> Array[Range] {
   let tokens = tokenize(text)
   let items = build_items(scan_raw(tokens), tokens)
@@ -410,11 +414,52 @@ pub fn find_ranges(text : String, ctx : Context) -> Array[Range] {
 }
 
 ///|
-/// Parse the first date/time range in `text`, or `Err(NoMatch)`.
+/// Parse the first date/time range in `text`.
+///
+/// Endpoint validation is strict: the first range candidate is never
+/// silently skipped. When either endpoint fails to resolve (e.g.
+/// "2月30日至3月5日", "11月17日至2月30日", "25:00至26:00"), the
+/// matching `Err(InvalidDate)` / `Err(InvalidTime)` is returned even
+/// if a valid range appears later in the text. An invalid standalone
+/// date/time candidate before the first range is reported the same
+/// way, matching `parse`. `Err(NoMatch)` is returned only when the
+/// text contains neither a range nor an invalid date/time candidate.
+/// Use `find_ranges` for tolerant batch extraction that skips invalid
+/// values.
 pub fn parse_range(text : String, ctx : Context) -> Result[Range, ParseError] {
-  let rs = find_ranges(text, ctx)
-  if rs.length() == 0 {
-    return Err(NoMatch)
+  let tokens = tokenize(text)
+  let items = build_items(scan_raw(tokens), tokens)
+  let n = items.length()
+  let mut i = 0
+  while i < n {
+    if i + 1 < n && gap_is_connector(tokens, items[i].e, items[i + 1].s) {
+      // First range candidate: validate both endpoints strictly and
+      // report the failure instead of falling through to later pairs.
+      let from = match resolve_item(items[i], ctx, tokens) {
+        Ok(m) => m
+        Err(e) => return Err(e)
+      }
+      let use_ctx = range_ctx(items[i + 1], from, ctx)
+      let right = adjust_bare_time(items[i + 1], from)
+      let to = match resolve_item(right, use_ctx, tokens) {
+        Ok(m) => m
+        Err(e) => return Err(e)
+      }
+      return Ok({
+        text: chars_join(tokens, items[i].s, items[i + 1].e),
+        start: tokens[items[i].s].start,
+        end: tokens[items[i + 1].e - 1].end,
+        from,
+        to,
+      })
+    }
+    // Standalone candidate before the first range: an invalid value
+    // is reported instead of being silently skipped.
+    match resolve_item(items[i], ctx, tokens) {
+      Ok(_) => ()
+      Err(e) => return Err(e)
+    }
+    i = i + 1
   }
-  Ok(rs[0])
+  Err(NoMatch)
 }

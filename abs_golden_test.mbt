@@ -128,3 +128,17 @@ test "golden: date inside longer text" {
   assert_eq(m.day, 17)
   assert_eq(m.text, "2026年11月17日")
 }
+
+///|
+test "golden: first invalid candidate is reported" {
+  let ctx : @zhdate.Context = { year: 2026, month: 6, day: 1, }
+  // A later valid date must not mask the earlier invalid one.
+  match @zhdate.parse("2月30日 11月17日", ctx) {
+    Err(@zhdate.ParseError::InvalidDate(y, mo, d)) => {
+      assert_eq(y, 2026)
+      assert_eq(mo, 2)
+      assert_eq(d, 30)
+    }
+    _ => panic()
+  }
+}

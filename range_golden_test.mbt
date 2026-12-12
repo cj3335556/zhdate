@@ -91,3 +91,86 @@ test "ranges: find_ranges and no-range text" {
     @zhdate.parse_range("明天开会", ctx) is Err(@zhdate.ParseError::NoMatch),
   )
 }
+
+///|
+test "ranges: invalid endpoints are reported, never silently skipped" {
+  let ctx : @zhdate.Context = { year: 2026, month: 11, day: 17, }
+  // The first range has an invalid left endpoint; the later valid
+  // range must not be returned in its place.
+  match @zhdate.parse_range("2月30日至3月5日，11月17日至19日", ctx) {
+    Err(@zhdate.ParseError::InvalidDate(y, mo, d)) => {
+      assert_eq(y, 2026)
+      assert_eq(mo, 2)
+      assert_eq(d, 30)
+    }
+    _ => panic()
+  }
+  // Without a later range the error must surface, not NoMatch.
+  match @zhdate.parse_range("2月30日至3月5日", ctx) {
+    Err(@zhdate.ParseError::InvalidDate(_, _, _)) => ()
+    _ => panic()
+  }
+  // Invalid right endpoint.
+  match @zhdate.parse_range("11月17日至2月30日", ctx) {
+    Err(@zhdate.ParseError::InvalidDate(y2, mo2, d2)) => {
+      assert_eq(y2, 2026)
+      assert_eq(mo2, 2)
+      assert_eq(d2, 30)
+    }
+    _ => panic()
+  }
+}
+
+///|
+test "ranges: invalid time endpoints are reported" {
+  let ctx : @zhdate.Context = { year: 2026, month: 11, day: 17, }
+  match @zhdate.parse_range("25:00至26:00", ctx) {
+    Err(@zhdate.ParseError::InvalidTime(h, mi, s)) => {
+      assert_eq(h, 25)
+      assert_eq(mi, 0)
+      assert_eq(s, 0)
+    }
+    _ => panic()
+  }
+  match @zhdate.parse_range("下午三点至25:00", ctx) {
+    Err(@zhdate.ParseError::InvalidTime(h2, _, _)) => assert_eq(h2, 25)
+    _ => panic()
+  }
+}
+
+///|
+test "ranges: invalid standalone candidate before a range is reported" {
+  let ctx : @zhdate.Context = { year: 2026, month: 11, day: 17, }
+  match @zhdate.parse_range("2月30日 11月17日至19日", ctx) {
+    Err(@zhdate.ParseError::InvalidDate(y, mo, d)) => {
+      assert_eq(y, 2026)
+      assert_eq(mo, 2)
+      assert_eq(d, 30)
+    }
+    _ => panic()
+  }
+  match @zhdate.parse_range("25:00 11月17日至19日", ctx) {
+    Err(@zhdate.ParseError::InvalidTime(h, _, _)) => assert_eq(h, 25)
+    _ => panic()
+  }
+}
+
+///|
+test "ranges: strictness keeps valid paths unchanged" {
+  let ctx : @zhdate.Context = { year: 2026, month: 11, day: 17, }
+  // A valid first range wins even if garbage follows.
+  guard @zhdate.parse_range("11月17日至19日 2月30日", ctx) is Ok(r) else {
+    panic()
+  }
+  assert_eq(r.from.day, 17)
+  assert_eq(r.to.day, 19)
+  // Text without any range and without invalid values is still NoMatch.
+  assert_true(
+    @zhdate.parse_range("明天 后天", ctx)
+    is Err(@zhdate.ParseError::NoMatch),
+  )
+  // find_ranges keeps its documented tolerant behavior.
+  let rs = @zhdate.find_ranges("2月30日至19日，11月17日至19日", ctx)
+  assert_eq(rs.length(), 1)
+  assert_eq(rs[0].from.day, 17)
+}
