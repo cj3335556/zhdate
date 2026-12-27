@@ -81,10 +81,57 @@ moon add cj3335556/zhdate
 | `is_leap_year` / `days_in_month` / `is_valid_date` | 公历校验 |
 | `days_from_civil` / `civil_from_days` / `add_days` / `shift_months` / `weekday` | 公历运算 |
 
-## 运行示例
+## 使用示例
+
+### 库调用
+
+```moonbit
+///|
+fn main {
+  // 解析上下文：省略年份的表达式以它为参考日期
+  let ctx : @zhdate.Context = { year: 2026, month: 11, day: 17 }
+
+  // 1. 解析单个日期/时间表达式
+  match @zhdate.parse("下周三下午三点", ctx) {
+    Ok(m) =>
+      // => 2026-11-25 15:00:00，kind = DateTime，m.text/m.start/m.end 给出原文位置
+      println(m.year.to_string() + "-" + m.month.to_string() + "-" + m.day.to_string())
+    Err(_) => ()
+  }
+
+  // 2. 从长文本批量抽取（跳过非法值）
+  let ms = @zhdate.find_all("11月17日截止，2月30日无效", ctx)
+  // => [11月17日 -> 2026-11-17]
+
+  // 3. 解析区间（端点非法/倒置会报错，不猜测）
+  match @zhdate.parse_range("11月17日至19日", ctx) {
+    Ok(r) => println(r.from.day.to_string() + ".." + r.to.day.to_string())
+    // => 17..19
+    Err(_) => ()
+  }
+}
+```
+
+### 命令行演示
 
 ```bash
 moon run cmd/main
+```
+
+输出摘录：
+
+```text
+absolute dates:
+  [2026-11-17] "二〇二六年十一月十七日"
+  [invalid 2026-02-30] "2026年2月30日"
+relative dates:
+  [2026-11-25] "下周三"
+  [2026-11-30] "月底"
+datetimes:
+  [2026-11-25 15:00:00] "下周三下午三点"
+ranges:
+  [2026-11-23 .. 2026-11-25] "下周一至周三"
+  [invalid range: reversed endpoints]
 ```
 
 ## 暂不支持
