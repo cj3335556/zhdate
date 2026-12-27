@@ -224,6 +224,9 @@ fn match_day_offset(tokens : Array[Token], i : Int32) -> Raw? {
   let n = tokens.length()
   if i + 3 <= n && is_num(tokens[i]) && tokens[i + 1].kind == KwTian {
     guard read_num(tokens[i], ValueNumber) is Some(v) else { return None }
+    if v > 999999 {
+      return None
+    }
     match tokens[i + 2].kind {
       KwAfter => Some({ expr: DayOffset(v), tok_start: i, tok_end: i + 3, })
       KwBefore => Some({ expr: DayOffset(-v), tok_start: i, tok_end: i + 3, })
@@ -240,6 +243,9 @@ fn match_week_offset(tokens : Array[Token], i : Int32) -> Raw? {
   let n = tokens.length()
   if i + 3 <= n && is_num(tokens[i]) && tokens[i + 1].kind == KwWeekWord {
     guard read_num(tokens[i], ValueNumber) is Some(v) else { return None }
+    if v > 999999 {
+      return None
+    }
     match tokens[i + 2].kind {
       KwAfter => Some({ expr: DayOffset(7 * v), tok_start: i, tok_end: i + 3, })
       KwBefore =>
@@ -260,6 +266,9 @@ fn match_month_offset(tokens : Array[Token], i : Int32) -> Raw? {
     tokens[i + 1].kind == KwGe &&
     tokens[i + 2].kind == Month {
     guard read_num(tokens[i], ValueNumber) is Some(v) else { return None }
+    if v > 999999 {
+      return None
+    }
     match tokens[i + 3].kind {
       KwAfter =>
         Some({ expr: MonthShift(v, None), tok_start: i, tok_end: i + 4, })
@@ -269,6 +278,9 @@ fn match_month_offset(tokens : Array[Token], i : Int32) -> Raw? {
     }
   } else if i + 3 <= n && is_num(tokens[i]) && tokens[i + 1].kind == Month {
     guard read_num(tokens[i], ValueNumber) is Some(v) else { return None }
+    if v > 999999 {
+      return None
+    }
     match tokens[i + 2].kind {
       KwAfter =>
         Some({ expr: MonthShift(v, None), tok_start: i, tok_end: i + 3, })
@@ -319,6 +331,9 @@ fn match_year_offset(tokens : Array[Token], i : Int32) -> Raw? {
 fn match_weekday(tokens : Array[Token], i : Int32) -> Raw? {
   let n = tokens.length()
   let (sum, j, count) = scan_mods(tokens, i)
+  if sum > 999999 {
+    return None
+  }
   if j < n {
     match tokens[j].kind {
       KwWeekday(w) =>
@@ -339,6 +354,9 @@ fn match_weekday(tokens : Array[Token], i : Int32) -> Raw? {
 fn match_boundary_rel(tokens : Array[Token], i : Int32) -> Raw? {
   let n = tokens.length()
   let (sum, j, _count) = scan_mods(tokens, i)
+  if sum > 999999 {
+    return None
+  }
   if j < n {
     match tokens[j].kind {
       KwBoundary(b) =>

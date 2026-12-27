@@ -393,10 +393,16 @@ pub fn find_all(text : String, ctx : Context) -> Array[Match] {
 /// "晚上11点至凌晨2点" or "23:00至1:00" (kept as written). Endpoints
 /// on the same instant are not reversed either.
 fn range_reversed(from : Match, to : Match) -> Bool {
-  let df = days_from_civil(from.year, from.month, from.day)
-  let dt = days_from_civil(to.year, to.month, to.day)
-  if dt != df {
-    return dt < df
+  // Compare calendar dates field by field: exact for every representable
+  // year, no day-count arithmetic that could overflow on huge years.
+  if to.year != from.year {
+    return to.year < from.year
+  }
+  if to.month != from.month {
+    return to.month < from.month
+  }
+  if to.day != from.day {
+    return to.day < from.day
   }
   let (fh, fmi, fs) = match from.time {
     Some(t) => (t.hour, t.minute, t.second)

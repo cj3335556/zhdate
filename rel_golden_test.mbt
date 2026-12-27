@@ -116,3 +116,38 @@ test "relative: inside longer text" {
   assert_eq(m2.day, 25)
   assert_true(m2.kind is @zhdate.MatchKind::Relative)
 }
+
+///|
+test "relative: oversized offsets never wrap" {
+  let ctx : @zhdate.Context = { year: 2026, month: 11, day: 17, }
+  // Offset numerals beyond the grammar bound are not matched at all,
+  // so out-of-range arithmetic cannot wrap into garbage dates.
+  assert_true(
+    @zhdate.parse("2147483647天后", ctx) is Err(@zhdate.ParseError::NoMatch),
+  )
+  assert_true(
+    @zhdate.parse("2147483647天前", ctx) is Err(@zhdate.ParseError::NoMatch),
+  )
+  assert_true(
+    @zhdate.parse("2147483647周后", ctx) is Err(@zhdate.ParseError::NoMatch),
+  )
+  assert_true(
+    @zhdate.parse("2147483647个月后", ctx)
+    is Err(@zhdate.ParseError::NoMatch),
+  )
+  assert_true(
+    @zhdate.parse("2000000000天后", ctx) is Err(@zhdate.ParseError::NoMatch),
+  )
+  assert_true(
+    @zhdate.parse("1000001天后", ctx) is Err(@zhdate.ParseError::NoMatch),
+  )
+  assert_true(
+    @zhdate.parse("2147483647年后", ctx) is Err(@zhdate.ParseError::NoMatch),
+  )
+  // In-bound offsets still resolve, at the boundary included.
+  // (Resolved years may be BCE for deep past offsets; that is exact
+  // proleptic arithmetic, not a wrapped value.)
+  assert_true(is_rel_date("999999天后", ctx, 4764, 10, 13))
+  assert_true(is_rel_date("100001天后", ctx, 2300, 9, 3))
+  assert_true(is_rel_date("999999天前", ctx, -712, 12, 21))
+}

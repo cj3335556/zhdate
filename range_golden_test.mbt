@@ -225,3 +225,30 @@ test "ranges: cross-midnight shapes are kept as written" {
   assert_eq(rs.length(), 1)
   assert_true(rs[0].text == "晚上11点至凌晨2点")
 }
+
+///|
+test "ranges: huge years compare exactly" {
+  let ctx : @zhdate.Context = { year: 2026, month: 11, day: 17, }
+  // Ordered range with Int32-max years is fine.
+  guard @zhdate.parse_range(
+      "2147483647年1月1日至2147483647年1月2日", ctx,
+    )
+    is Ok(r) else {
+    panic()
+  }
+  assert_eq(r.from.year, 2147483647)
+  // Mixed magnitudes still order correctly.
+  assert_true(
+    @zhdate.parse_range("2147483647年1月2日至2147483647年1月1日", ctx)
+    is Err(@zhdate.ParseError::InvalidRange),
+  )
+  assert_true(
+    @zhdate.parse_range("2147483647年1月1日至99999年1月2日", ctx)
+    is Err(@zhdate.ParseError::InvalidRange),
+  )
+  guard @zhdate.parse_range("99999年1月1日至2147483647年1月2日", ctx)
+    is Ok(r2) else {
+    panic()
+  }
+  assert_eq(r2.from.year, 99999)
+}
